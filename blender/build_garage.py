@@ -1114,12 +1114,98 @@ stool.rotation_euler = (0, 0, 0.5)
 COL.objects.link(stool)
 
 use('Props')
-# two stacked cartons on the floor between the tool chest and the door
-TAPE = plain('Packing tape', '#c9a877', 0.6)
-box('Floor carton lower', 0.5, 0.4, 0.6, M['cardboard'], None, HW - 0.3, 0.2, -0.3, ry=0.04, bevel=0.004)
-box('Floor carton lower tape', 0.06, 0.002, 0.6, TAPE, None, HW - 0.3, 0.401, -0.3, ry=0.04, bevel=0)
-box('Floor carton upper', 0.42, 0.32, 0.46, M['cardboard'], None, HW - 0.31, 0.56, -0.33, ry=-0.16, bevel=0.004)
-box('Floor carton upper tape', 0.06, 0.002, 0.46, TAPE, None, HW - 0.31, 0.721, -0.33, ry=-0.16, bevel=0)
+# Christmas: the two stacked boxes on the floor between the tool chest and the door are
+# wrapped gifts (they were plain cartons, same sizes and places). The boxes are baked like
+# the rest of the room. The ribbon and bow are lit live in the browser instead, because a
+# satin sheen cannot be baked into a texture: the bake keeps matte light only.
+GIFT_WRAP = plain('Gift wrap', '#515159', 0.6)        # dark charcoal paper; true black would vanish beside the chest
+GIFT_LID, GIFT_LIP = 0.0254, 0.004                    # the lid's skirt is 1 inch deep and stands 4 mm proud of the box
+def satin_mat():
+    m, nt, b = new_mat('Satin ribbon')
+    color = '#ff6a14'
+    b.inputs['Base Color'].default_value = lin(color)
+    b.inputs['Roughness'].default_value = 0.27
+    b.inputs['Sheen Weight'].default_value = 0.6            # the soft glow along the folds
+    b.inputs['Sheen Roughness'].default_value = 0.3
+    b.inputs['Sheen Tint'].default_value = lin('#ffb27a')
+    # This corner is dim for live-lit objects, which left the ribbon a dull rust (the towels had
+    # the same trouble). A faint glow in its own colour brings the orange back; set by eye in
+    # the browser, where 0.1 already starts to flatten the folds.
+    b.inputs['Emission Color'].default_value = lin(color)
+    b.inputs['Emission Strength'].default_value = 0.08
+    m.diffuse_color = lin(color)
+    return m
+SATIN = satin_mat()
+
+def ribbon_strip(name, rows, parent):
+    """A length of ribbon: rows of points across it, viewer coords relative to the parent."""
+    bm = bmesh.new()
+    vs = [[bm.verts.new(V(*pt)) for pt in row] for row in rows]
+    for a, b in zip(vs, vs[1:]):
+        for k in range(len(a) - 1):
+            bm.faces.new((a[k], a[k + 1], b[k + 1], b[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return finish(name, bm, SATIN, parent, (0, 0, 0), smooth=lambda p: True)
+
+def gift(name, w, h, d, x, y, z, ry, band, bow=False):
+    """One wrapped box, w x h x d with its centre at (x, y, z): ribbon both ways round it and,
+    if asked, a simple bow where the two cross. Its front (the side facing the room) is -x."""
+    box(name, w, h - 0.002, d, GIFT_WRAP, None, x, y - 0.001, z, ry=ry, bevel=0.004)      # stops just inside the lid
+    box(name + ' lid', w + 2 * GIFT_LIP, GIFT_LID, d + 2 * GIFT_LIP, GIFT_WRAP, None, x, y + h / 2 - GIFT_LID / 2, z, ry=ry, bevel=0.003)
+    prev = COL
+    use('Live props')
+    e = empty(name + ' ribbon', None, x, y + h / 2, z, ry)            # origin: middle of the lid
+    t = 0.002                                                          # ribbon thickness
+    lw, ld = w + 2 * GIFT_LIP, d + 2 * GIFT_LIP                        # the lid's footprint
+    box(name + ' ribbon across lid', lw + 2 * t, t, band, SATIN, e, 0, t / 2, 0, bevel=0)
+    box(name + ' ribbon along lid', band, t, ld + 2 * t, SATIN, e, 0, t / 2 + 0.0006, 0, bevel=0)
+    for s_, tag in ((-1, 'a'), (1, 'b')):
+        # down each side in two lengths: over the lid's skirt, then stepping in onto the box below it
+        box(f'{name} ribbon lid x{tag}', t, GIFT_LID + t, band, SATIN, e, s_ * (lw / 2 + t / 2), (t - GIFT_LID) / 2, 0, bevel=0)
+        box(f'{name} ribbon lid z{tag}', band, GIFT_LID + t, t, SATIN, e, 0, (t - GIFT_LID) / 2, s_ * (ld / 2 + t / 2), bevel=0)
+        box(f'{name} ribbon side x{tag}', t, h - GIFT_LID, band, SATIN, e, s_ * (w / 2 + t / 2), -(h + GIFT_LID) / 2, 0, bevel=0)
+        box(f'{name} ribbon side z{tag}', band, h - GIFT_LID, t, SATIN, e, 0, -(h + GIFT_LID) / 2, s_ * (d / 2 + t / 2), bevel=0)
+    if bow:
+        yk = 0.016                                                     # height of the knot above the lid
+        # two loops, out to the left and right and swung a little toward the front
+        L, N = 0.115, 48
+        for s_, tag in ((-1, 'L'), (1, 'R')):
+            u = (-math.sin(0.25), s_ * math.cos(0.25))                 # the way this loop points (x, z)
+            v = (u[1], -u[0])                                          # across the ribbon
+            rows = []
+            for i in range(N + 1):
+                a = 2 * PI * i / N
+                out = L / 2 * (1 - math.cos(a))                        # out to the tip and back
+                up = yk + 0.02 * out / L + (0.046 * max(math.sin(a), 0.0) ** 0.8 if a <= PI else 0.006 * math.sin(a))
+                half = band / 2 * (0.5 + 0.5 * (out / L) ** 0.4)       # gathered at the knot, soon full width
+                # the middle of the ribbon bulges a little away from the inside of the loop
+                bx, by = out - L / 2, up - (yk + 0.022)
+                bn = math.hypot(bx, by) or 1.0
+                puff = 0.004 * (out / L) ** 0.5
+                mo, mu = out + bx / bn * puff, up + by / bn * puff
+                rows.append([(u[0] * out - v[0] * half, up, u[1] * out - v[1] * half),
+                             (u[0] * mo, mu, u[1] * mo),
+                             (u[0] * out + v[0] * half, up, u[1] * out + v[1] * half)])
+            ribbon_strip(f'{name} bow loop {tag}', rows, e)
+        cyl(name + ' bow knot', 0.013, 0.013, 0.024, SATIN, e, 0, yk + 0.002, 0, axis='z', seg=24, bevel=0.004)   # the band wrapped round the middle
+        # two tails lying on the lid toward the front, each ending in a V cut
+        Lt, NOTCH = 0.16, 0.82
+        for s_, tag in ((-1, 'L'), (1, 'R')):
+            ang = s_ * 0.45
+            u = (-math.cos(ang), math.sin(ang))
+            v = (-u[1], u[0])
+            def at(f, side):
+                dist = f * Lt
+                half = band / 2 * (0.4 + 0.6 * min(1.0, f * 2.5))
+                up = 0.004 + 0.012 * (1 - f) ** 3 + (0.0012 if s_ > 0 else 0.0)      # one tail a hair above the other where they cross
+                return (u[0] * dist + v[0] * side * half, up, u[1] * dist + v[1] * side * half)
+            rows = [[at(NOTCH * i / 12, -1), at(NOTCH * i / 12, 0), at(NOTCH * i / 12, 1)] for i in range(13)]
+            rows.append([at(1.0, -1), at(NOTCH, 0), at(1.0, 1)])       # the two points either side of the cut
+            ribbon_strip(f'{name} bow tail {tag}', rows, e)
+    globals()['COL'] = prev
+
+gift('Gift box lower', 0.5, 0.4, 0.6, HW - 0.3, 0.2, -0.3, 0.04, band=0.05)
+gift('Gift box upper', 0.42, 0.32, 0.46, HW - 0.31, 0.56, -0.33, -0.16, band=0.042, bow=True)
 box('Sign board', 0.02, 0.57, 1.74, M['sign'], None, HW - 0.011, 1.85, 0.75, bevel=0.004)
 # The real logo, from SudsLabLogo.svg in the project root: raised lettering,
 # "suds." in white and "lab" (everything right of LOGO_SPLIT_X) in orange.
@@ -1834,6 +1920,8 @@ cams = {
     'cannons': camera('Cam bench foam cannons', (-0.75, 1.42, -1.75), -0.2, -0.24, 35),
     'boar': camera('Cam detail boar brush', (-1.38, 1.9, -2.75), -0.292, -0.127, 60),
     'boarwide': camera('Cam pegboard brushes', (-1.1, 1.75, -2.2), -0.2, 0.0, 35),
+    'gifts': camera('Cam gift boxes', (0.75, 1.2, 0.55), 1.0, -0.44, 35),
+    'bow': camera('Cam detail gift bow', (1.35, 1.05, -0.1), 1.27, -0.38, 50),
     'towels': camera('Cam detail towels', (-0.2, 1.22, -2.5), 0.0, -0.5, 40),
     'jug': camera('Cam detail jug', (-HW + 0.9, 1.36, -0.80), -1.453, -0.065, 40),
     'jugside': camera('Cam detail jug side', (-HW + 0.6, 1.36, -0.35), -0.705, -0.07, 40),
