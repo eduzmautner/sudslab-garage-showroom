@@ -232,7 +232,7 @@ export async function loadGarage(scene, renderer, base, packed = false, quality 
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene.add(sun);
 
-  scene.background = new THREE.Color(0xe4edf7); // blown-out sky above the trees
+  scene.background = new THREE.Color(0xcde1f8); // pale blue sky above the trees (was a near-white 0xe4edf7)
 
   const hotspots = {};
   for (const s of slots) {

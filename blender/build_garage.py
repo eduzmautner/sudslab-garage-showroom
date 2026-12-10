@@ -477,6 +477,24 @@ for i, (x, z_, r) in enumerate(BUSHES):
     a = rnd.uniform(0, 2 * PI)
     faceted_blob(f'Bush {i} clump', r * 0.6, rnd.choice(LEAF), None, x + math.cos(a) * r * 0.8, r * 0.35, HD + z_ + math.sin(a) * r * 0.8, squash=0.75)
 
+# A quarter more of each. They are added after everything above so the earlier trees and
+# bushes keep the exact shapes they had (all of them draw from the same run of random numbers).
+# Trees stand only outside the fence (beyond the back run at z = 15, or left of the side run
+# at x = -11); bushes only inside it, on the lawn and clear of the driveway.
+TREES3 = [  # kind, x, z beyond the door wall, height
+    ('pine', -9.6, 16.9, 7.0), ('leaf', 8.6, 16.8, 5.8), ('pine', -1.2, 25.2, 9.0), ('leaf', 15.0, 23.5, 7.2),
+    ('pine', 19.5, 21.5, 7.8), ('leaf', -14.2, 9.6, 6.8), ('pine', -15.6, 15.6, 8.2),
+]
+for i, (kind, x, z_, h) in enumerate(TREES3, len(TREES) + len(TREES2)):
+    (leafy_tree if kind == 'leaf' else pine_tree)(i, x, HD + z_, h * 0.55)
+BUSHES2 = [  # x, z beyond the door wall, radius
+    (-4.6, 11.6, 0.75), (0.6, 12.6, 0.7), (8.8, 4.6, 0.8), (16.5, 13.4, 0.75),
+]
+for i, (x, z_, r) in enumerate(BUSHES2, len(BUSHES)):
+    faceted_blob(f'Bush {i}', r, rnd.choice(LEAF), None, x, r * 0.55, HD + z_, squash=0.75)
+    a = rnd.uniform(0, 2 * PI)
+    faceted_blob(f'Bush {i} clump', r * 0.6, rnd.choice(LEAF), None, x + math.cos(a) * r * 0.8, r * 0.35, HD + z_ + math.sin(a) * r * 0.8, squash=0.75)
+
 # ---------------------------------------------------------------- product stand-ins (non-bottle)
 # Microfiber towels. They are lit live in the browser, so the soft look cannot come from a
 # Blender shader: it comes from the shape (a rounded, slightly uneven pad rather than a slab)
@@ -1922,6 +1940,8 @@ cams = {
     'boarwide': camera('Cam pegboard brushes', (-1.1, 1.75, -2.2), -0.2, 0.0, 35),
     'gifts': camera('Cam gift boxes', (0.75, 1.2, 0.55), 1.0, -0.44, 35),
     'bow': camera('Cam detail gift bow', (1.35, 1.05, -0.1), 1.27, -0.38, 50),
+    'yard': camera('Cam looking out of the door', (0.0, 1.5, 0.8), PI, 0.0, 16),
+    'yardleft': camera('Cam looking out of the door, left', (0.9, 1.5, 1.6), PI + 0.45, 0.02, 18),
     'towels': camera('Cam detail towels', (-0.2, 1.22, -2.5), 0.0, -0.5, 40),
     'jug': camera('Cam detail jug', (-HW + 0.9, 1.36, -0.80), -1.453, -0.065, 40),
     'jugside': camera('Cam detail jug side', (-HW + 0.6, 1.36, -0.35), -0.705, -0.07, 40),
